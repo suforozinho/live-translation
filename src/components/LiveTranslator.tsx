@@ -105,6 +105,7 @@ export function LiveTranslator({ engine, capabilities }: Props) {
           }
           sourceLang={state.sourceLang}
           speechSupported={capabilities.speech}
+          probeOnDevice={capabilities.probeOnDevice}
           active={active}
         />
       </main>

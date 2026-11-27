@@ -10,6 +10,11 @@ export interface BrowserCapabilities {
   translator: boolean;
   secureContext: boolean;
   finalOnly: boolean;
+  /**
+   * Whether to ask the browser about on-device speech on page load. Off in
+   * the fake engine: headless Chromium crashes on SpeechRecognition.available().
+   */
+  probeOnDevice: boolean;
 }
 
 export function detectCapabilities(): BrowserCapabilities {
@@ -19,6 +24,7 @@ export function detectCapabilities(): BrowserCapabilities {
     translator: chrome.isSupported(),
     secureContext: typeof window !== "undefined" && window.isSecureContext,
     finalOnly: isIOS(),
+    probeOnDevice: true,
   };
 }
 

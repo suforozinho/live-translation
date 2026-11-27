@@ -50,7 +50,10 @@ test("speech appears live, the translation lines up, and Stop returns to idle", 
   await expect(rows).toHaveCount(0);
 });
 
-test("diagnostics page loads", async ({ page }) => {
+// Only checks that the page loads. "Run checks" calls Chrome's AI APIs,
+// which crash or hang in headless Chromium, so CI doesn't press it.
+test("diagnostics page loads without calling the browser AI APIs", async ({ page }) => {
   await page.goto("/diagnostics");
   await expect(page.getByRole("heading", { name: "Browser diagnostics" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run checks" })).toBeVisible();
 });

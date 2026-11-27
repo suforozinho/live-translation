@@ -15,7 +15,13 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const caps: BrowserCapabilities = { speech: true, translator: true, secureContext: true, finalOnly: false };
+const caps: BrowserCapabilities = {
+  speech: true,
+  translator: true,
+  secureContext: true,
+  finalOnly: false,
+  probeOnDevice: false,
+};
 
 const book = {
   "Hello world.": { pt: "Olá mundo.", es: "Hola mundo." },

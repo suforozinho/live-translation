@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { getChromeTranslator } from "@/lib/adapters/chrome-translator";
 import { getRecognitionCtor, onDeviceSpeechStatus } from "@/lib/adapters/web-speech";
 import { LANGUAGES } from "@/lib/languages";
+import { TimeoutError, withTimeout } from "@/lib/with-timeout";
 
 type Row = { id: string; label: string; translator: string; speech: string };
 
@@ -13,40 +14,56 @@ type Row = { id: string; label: string; translator: string; speech: string };
  * per language, and Chrome's Translator for each pair from one source.
  * Used for the Stage 0 spike (docs/spike.md) and for support questions.
  */
+const CHECK_TIMEOUT_MS = 5_000;
+
+async function settle(promise: Promise<string>, what: string): Promise<string> {
+  try {
+    return await withTimeout(promise, CHECK_TIMEOUT_MS, what);
+  } catch (e) {
+    return e instanceof TimeoutError ? "timed out" : `error: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+async function checkAll(source: string): Promise<Row[]> {
+  const api = getChromeTranslator();
+  const from = LANGUAGES.find((l) => l.id === source)!;
+  return Promise.all(
+    LANGUAGES.map(async (l): Promise<Row> => {
+      let translator = "no API";
+      if (l.id === source) translator = "—";
+      else if (api) {
+        translator = await settle(
+          api.availability({ sourceLanguage: from.translator, targetLanguage: l.translator }),
+          "Translator",
+        );
+      }
+      const speech = await settle(onDeviceSpeechStatus(l), "Speech");
+      return { id: l.id, label: `${l.label} (${l.speech} / ${l.translator})`, translator, speech };
+    }),
+  );
+}
+
+/**
+ * Checks what this browser supports: speech recognition, on-device speech
+ * per language, and Chrome's Translator for each pair from one source.
+ * Used for the Stage 0 spike (docs/spike.md) and for support questions.
+ *
+ * The per-language checks run on a click, not on load: they call browser AI
+ * APIs that can hang, or crash the tab in headless Chromium.
+ */
 export default function Diagnostics() {
   const [source, setSource] = useState("en");
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<Row[] | "idle" | "checking">("idle");
   const hasSpeech = typeof window !== "undefined" && getRecognitionCtor() !== null;
   const hasTranslator = typeof window !== "undefined" && getChromeTranslator() !== null;
+  const run = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    const api = getChromeTranslator();
-    const from = LANGUAGES.find((l) => l.id === source)!;
-    void Promise.all(
-      LANGUAGES.map(async (l): Promise<Row> => {
-        let translator = "no API";
-        if (l.id === source) translator = "—";
-        else if (api) {
-          try {
-            translator = await api.availability({
-              sourceLanguage: from.translator,
-              targetLanguage: l.translator,
-            });
-          } catch (e) {
-            translator = `error: ${e instanceof Error ? e.message : String(e)}`;
-          }
-        }
-        const speech = await onDeviceSpeechStatus(l);
-        return { id: l.id, label: `${l.label} (${l.speech} / ${l.translator})`, translator, speech };
-      }),
-    ).then((r) => {
-      if (!cancelled) setRows(r);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
+  async function runChecks() {
+    const id = ++run.current;
+    setRows("checking");
+    const result = await checkAll(source);
+    if (id === run.current) setRows(result);
+  }
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 text-zinc-900 dark:text-zinc-100">
@@ -70,12 +87,14 @@ export default function Diagnostics() {
         </li>
       </ul>
 
-      <label className="mt-6 flex items-center gap-2 text-sm">
-        Translate from
+      <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="diag-source">Translate from</label>
         <select
+          id="diag-source"
           value={source}
           onChange={(e) => {
-            setRows(null);
+            run.current++;
+            setRows("idle");
             setSource(e.target.value);
           }}
           className="rounded-lg border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
@@ -86,7 +105,15 @@ export default function Diagnostics() {
             </option>
           ))}
         </select>
-      </label>
+        <button
+          type="button"
+          onClick={() => void runChecks()}
+          disabled={rows === "checking"}
+          className="ml-2 rounded-lg bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:opacity-60"
+        >
+          {rows === "checking" ? "Checking…" : "Run checks"}
+        </button>
+      </div>
 
       <div className="mt-3 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
         <table className="w-full text-left text-sm">
@@ -98,10 +125,12 @@ export default function Diagnostics() {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {rows === null ? (
+            {typeof rows === "string" ? (
               <tr>
                 <td className="px-3 py-3 text-zinc-500" colSpan={3}>
-                  Checking…
+                  {rows === "checking"
+                    ? "Checking…"
+                    : "Press “Run checks” to ask this browser about each language."}
                 </td>
               </tr>
             ) : (

@@ -17,6 +17,8 @@ interface Props {
   translatorKind: TranslatorProvider["kind"] | null;
   sourceLang: string;
   speechSupported: boolean;
+  /** False in the fake engine, which must not touch the real speech APIs. */
+  probeOnDevice: boolean;
   active: boolean;
 }
 
@@ -34,6 +36,7 @@ export function PrivacyNotice({
   translatorKind,
   sourceLang,
   speechSupported,
+  probeOnDevice,
   active,
 }: Props) {
   const [onDevice, setOnDevice] = useState<{
@@ -44,7 +47,7 @@ export function PrivacyNotice({
   const lang = getLanguage(sourceLang);
 
   useEffect(() => {
-    if (inputMode !== "mic" || !speechSupported) return;
+    if (inputMode !== "mic" || !speechSupported || !probeOnDevice) return;
     let cancelled = false;
     void onDeviceSpeechStatus(lang).then((status) => {
       if (!cancelled) setOnDevice({ lang: lang.id, status });
@@ -52,7 +55,7 @@ export function PrivacyNotice({
     return () => {
       cancelled = true;
     };
-  }, [inputMode, speechSupported, lang]);
+  }, [inputMode, speechSupported, probeOnDevice, lang]);
 
   const deviceStatus = onDevice?.lang === lang.id ? onDevice.status : null;
 

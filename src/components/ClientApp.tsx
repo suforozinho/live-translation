@@ -51,7 +51,9 @@ export default function ClientApp() {
           inputMode: prefs.inputMode ?? "mic",
         },
       }),
-      capabilities: fake ? { ...caps, speech: true, translator: true, finalOnly: false } : caps,
+      capabilities: fake
+        ? { ...caps, speech: true, translator: true, finalOnly: false, probeOnDevice: false }
+        : caps,
     };
   });
 

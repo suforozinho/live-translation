@@ -1,4 +1,7 @@
 import type { Translator, TranslatorAvailability, TranslatorProvider } from "@/lib/engine/types";
+import { withTimeout } from "@/lib/with-timeout";
+
+const AVAILABILITY_TIMEOUT_MS = 10_000;
 
 /* Typings for Chrome's built-in Translator API (Chrome 138+, desktop). */
 
@@ -48,7 +51,11 @@ export class ChromeTranslatorProvider implements TranslatorProvider {
 
   async availability(source: string, target: string): Promise<TranslatorAvailability> {
     if (!this.api) return "unavailable";
-    return this.api.availability({ sourceLanguage: source, targetLanguage: target });
+    return withTimeout(
+      this.api.availability({ sourceLanguage: source, targetLanguage: target }),
+      AVAILABILITY_TIMEOUT_MS,
+      "Chrome's Translator",
+    );
   }
 
   async create(
