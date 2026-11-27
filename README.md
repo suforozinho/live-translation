@@ -4,7 +4,7 @@ Speak into your microphone. What you say appears on the left while you're still
 talking, and its translation appears on the right, one row per sentence.
 It runs entirely in the browser, with no server and no API key.
 
-**Live demo:** _TODO: Vercel link_ · **Video:** _TODO: 30-second GIF or video here_
+**Live demo:** https://live-translation-ten-self.vercel.app/ ([browser diagnostics](https://live-translation-ten-self.vercel.app/diagnostics)) · **Video:** _TODO: 30-second GIF or video here_
 
 > Using Firefox, Safari or a phone? The free on-device mode needs desktop Chrome.
 > Pick **Demo script** in the app to see it work with a scripted speaker.
